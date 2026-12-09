@@ -2,7 +2,7 @@
 
 A post-quantum vault for Cardano that works today, with no new builtins. ADA sits at an address tied to a hash-based one-time key (WOTS+C), is spent with a 2,080-byte signature checked in Plutus V3, and moves to a new key's address on every spend. It's the Cardano counterpart of Solana's Winternitz Vault, using the [aiken-wots-c](https://github.com/cardanochest/aiken-wots-c) verifier.
 
-**Cost:** 0.0857 ADA to execute per vault input (397M CPU and 0.99M memory, 4% and 6% of a transaction's limits; 1,516-byte script), measured with a full ScriptContext on improve.blue's `uplc-judge` and its pinned PV11 cost model. A whole spend should cost about 0.38 ADA in fees, roughly twice an ordinary payment, mostly because of the signature's size (estimate below).
+**Cost:** 0.0868 ADA to execute a spend (404M CPU and 1.0M memory, 4% and 6% of a transaction's limits; 1,595-byte script), measured with a full ScriptContext on improve.blue's `uplc-judge` and its pinned PV11 cost model. Sweeping several deposits at one address checks the signature once: two cost 0.0903 ADA. A whole spend should cost about 0.39 ADA in fees, roughly twice an ordinary payment, mostly because of the signature's size (estimate below).
 
 Not audited. The keys in this repository are test keys.
 
@@ -12,15 +12,17 @@ Not audited. The keys in this repository are test keys.
 |---|---|
 | Address | Payment credential: this script. Stake credential: `blake2b_224(pk)`, where pk is the 48-byte WOTS+C public key `I ‖ K`. Each key has its own address (`pq_vault.vault_address`) |
 | Datum | None needed. Deposits can carry any datum or none |
-| Redeemer | `pk ‖ signature`, 48 + 2,080 bytes |
-| Signed message | `blake2b_256("cardanochest/pq-vault/v2" ‖ cbor(input references) ‖ cbor(outputs))` |
-| Rules | The redeemer is exactly 2,128 bytes; pk hashes to the address's stake credential; no output goes back to this key's address; the signature verifies |
+| Redeemer | `pk ‖ signature` (48 + 2,080 bytes) on the first input at an address; any redeemer, such as an empty one, on the others |
+| Signed message | `blake2b_256("cardanochest/pq-vault/v3" ‖ cbor(input references) ‖ cbor(outputs))` |
+| Rules | For the first input at an address: the redeemer is exactly 2,128 bytes; pk hashes to the address's stake credential; no output goes back to this key's address; the signature verifies. Later inputs at the same address pass |
 
 **Why the key lives in the address.** In Plutus V3 a script UTxO can be spent without a datum, and an ordinary wallet sending ADA to an address attaches none. Binding the key to the address means every deposit is spendable, whatever the sender's wallet does.
 
 **What gets signed.** The signature can't cover the transaction id: the body commits to the redeemer through `script_data_hash`, and the redeemer carries the signature. So the vault signs an intent that the script rebuilds from its own context: every input reference (unique and spent once, so a signature can't be replayed) and every output (so nobody can redirect the funds or add an output). The domain tag keeps a vault signature from being valid for anything else.
 
-**One key, one signature.** WOTS+C is a one-time scheme: a second signature under the same key reveals enough of its hash chains to start forging. So every spend sends whatever stays in the vault to a new key's address, and the validator refuses an output back to the address being spent. Several deposits at one address are swept together with a single signature, because each of their validators sees the same message.
+**One key, one signature.** WOTS+C is a one-time scheme: a second signature under the same key reveals enough of its hash chains to start forging. So every spend sends whatever stays in the vault to a new key's address, and the validator refuses an output back to the address being spent.
+
+**One signature check per address.** Several deposits at one address are swept with a single signature, checked once. Only the first of them in the ledger's input order carries and checks the signature. The others pass because an earlier input at the same address exists: the ledger runs every input's script, so the transaction is only valid if that first one passes.
 
 ## Operating rules for a wallet
 
@@ -37,20 +39,22 @@ The address binds the key through a 224-bit hash. A quantum computer speeds up f
 
 ## Tests
 
-`aiken check` runs 15 tests. Every vault deposit in them was made without a datum.
+`aiken check` runs 17 tests. Every vault deposit in them was made without a datum.
 
-- **Accepted:** a payment that moves the rest to a new key; a deposit that carries an unrelated inline datum; two deposits under one key swept with one signature.
-- **Rejected:** a changed amount, a redirected payment, an extra output, an added input, a different UTxO, a key that doesn't match the address, four tampered or resized redeemers, and sending funds back to the same key with a valid signature.
+- **Accepted:** a payment that moves the rest to a new key; a deposit that carries an unrelated inline datum; two deposits under one key swept with one signature check, the second with an empty redeemer.
+- **Rejected:** a changed amount, a redirected payment, an extra output, an added input, a different UTxO, a key that doesn't match the address, four tampered or resized redeemers, sending funds back to the same key with a valid signature, a first deposit without the signature, and deferring to an earlier deposit under a different key.
 - **Fails:** funds at the bare script address (no key hash), and a missing own input.
 
-`measure/` holds the compiled validator and two full ScriptContexts traced from the `show_context` test, one valid and one with a tampered signature, with the judge's output.
+`measure/` holds the compiled validator and full ScriptContexts traced from the `show_context` test, with the judge's output.
 
 | Case | Result | CPU | Memory | Execution fee |
 |---|---|---|---|---|
-| Valid spend | Accepted | 397.5M | 988,570 | 85,698 lovelace |
-| Tampered signature | Rejected | 396.0M | 979,670 | — |
+| Spend | Accepted | 404.3M | 998,910 | 86,784 lovelace |
+| Spend with a tampered signature | Rejected | 401.3M | 980,410 | — |
+| Sweep: first deposit | Accepted | 394.7M | 998,957 | 86,097 lovelace |
+| Sweep: second deposit | Accepted | 20.9M | 46,977 | 4,218 lovelace |
 
-The bare verifier costs 0.0780 ADA, so decoding the context, building the message and the address checks add about 0.008 ADA.
+The bare verifier costs 0.0780 ADA, so decoding the context, building the message and the address checks add about 0.009 ADA.
 
 ## Fee estimate for a whole spend
 
@@ -59,9 +63,9 @@ Not measured on chain. With mainnet parameters (44 lovelace per byte plus 155,38
 | Part | Lovelace |
 |---|---|
 | Size: 155,381 + 44 × ~2,750 | ~276,000 |
-| Execution (measured) | 85,698 |
-| Reference script: 15 × 1,516 | 22,740 |
-| **Total** | **~0.38 ADA** |
+| Execution (measured) | 86,784 |
+| Reference script: 15 × 1,595 | 23,925 |
+| **Total** | **~0.39 ADA** |
 
 ## Limits
 
@@ -70,7 +74,8 @@ Not measured on chain. With mainnet parameters (44 lovelace per byte plus 155,38
 
 ## Changes
 
-- **v2 (current):** the key is bound to the address, so deposits need no datum. The domain tag is `cardanochest/pq-vault/v2`.
+- **v3 (current):** one signature check per address per transaction; later deposits at the address defer to the first. The domain tag is `cardanochest/pq-vault/v3`.
+- **v2:** the key is bound to the address, so deposits need no datum. Each deposit in a sweep checked the signature again.
 - **v1 (first commit), don't use:** the key was kept in an inline datum, so a deposit without a datum, which is what ordinary wallets send, could never be spent.
 
 ## Reproduce

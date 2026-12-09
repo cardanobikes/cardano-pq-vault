@@ -1,4 +1,6 @@
 {
- "pay-ok": true,
- "pay-tampered-signature": false
+ "pay": true,
+ "pay-tampered-signature": false,
+ "sweep-first-deposit": true,
+ "sweep-second-deposit": true
 }

@@ -3,8 +3,10 @@
 //// Each one-time WOTS+C key has its own address: this script as payment credential and
 //// blake2b_224(pk) as stake credential (see `pq_vault.vault_address`). Deposits need no datum.
 //// To spend, the owner signs `pq_vault.intent(input references, outputs)` and puts
-//// pk (48 bytes) || signature (2,080 bytes) in the redeemer. Funds that stay in the vault must
-//// move to the address of a new key.
+//// pk (48 bytes) || signature (2,080 bytes) in the redeemer of the first input at that address.
+//// Other inputs at the same address take any redeemer: the ledger runs every input's script, so
+//// they defer to the first, and a sweep checks the signature once. Funds that stay in the vault
+//// must move to the address of a new key.
 
 use aiken/builtin
 use aiken/collection/list
@@ -33,16 +35,23 @@ validator vault {
     let own_address = own_input.output.address
     // The key is bound to the address, not to a datum, so any deposit is spendable.
     expect Some(Inline(Script(key_hash))) = own_address.stake_credential
-    let pk = builtin.slice_bytearray(0, 48, redeemer)
-    let sig = builtin.slice_bytearray(48, 2080, redeemer)
-    let spent = list.map(self.inputs, fn(i) { i.output_reference })
-    and {
-      builtin.length_of_bytearray(redeemer) == 2128,
-      blake2b_224(pk) == key_hash,
-      // A one-time key signs once: nothing may be sent back to this key's address, or a second
-      // signature would leak enough of the hash chains to forge.
-      !list.any(self.outputs, fn(o) { o.address == own_address }),
-      wotsc.verify(pk, intent(spent, self.outputs), sig),
+    expect Some(first) =
+      list.find(self.inputs, fn(i) { i.output.address == own_address })
+    if first.output_reference == own_ref {
+      let pk = builtin.slice_bytearray(0, 48, redeemer)
+      let sig = builtin.slice_bytearray(48, 2080, redeemer)
+      let spent = list.map(self.inputs, fn(i) { i.output_reference })
+      and {
+        builtin.length_of_bytearray(redeemer) == 2128,
+        blake2b_224(pk) == key_hash,
+        // A one-time key signs once: nothing may be sent back to this key's address, or a
+        // second signature would leak enough of the hash chains to forge.
+        !list.any(self.outputs, fn(o) { o.address == own_address }),
+        wotsc.verify(pk, intent(spent, self.outputs), sig),
+      }
+    } else {
+      // An earlier input at this address carries the signature, and its script must pass too.
+      True
     }
   }
 
@@ -155,6 +164,23 @@ test show_context() {
       info: Spending { output: ref_of(0), datum: None },
     }
   trace @"ctx_pay": cbor.serialise(ctx)
+  let sweep_redeemer = bytearray.concat(pk_c, sig_sweep)
+  let sweep_redeemers =
+    [Pair(Spend(ref_of(2)), as_data(sweep_redeemer)), Pair(Spend(ref_of(3)), as_data(#""))]
+  trace @"ctx_sweep_first": cbor.serialise(
+    ScriptContext {
+      transaction: Transaction { ..sweep_tx(), redeemers: sweep_redeemers },
+      redeemer: as_data(sweep_redeemer),
+      info: Spending { output: ref_of(2), datum: None },
+    },
+  )
+  trace @"ctx_sweep_other": cbor.serialise(
+    ScriptContext {
+      transaction: Transaction { ..sweep_tx(), redeemers: sweep_redeemers },
+      redeemer: as_data(#""),
+      info: Spending { output: ref_of(3), datum: None },
+    },
+  )
   True
 }
 
@@ -172,12 +198,21 @@ test spends_deposit_that_has_a_datum() {
   vault.spend(Some(as_data(42)), bytearray.concat(pk_a, sig_pay), ref_of(0), tx_with([input], pay_outputs()))
 }
 
-test sweeps_two_deposits_with_one_signature() {
-  let redeemer = bytearray.concat(pk_c, sig_sweep)
+test sweeps_two_deposits_with_one_signature_check() {
   and {
-    vault.spend(None, redeemer, ref_of(2), sweep_tx()),
-    vault.spend(None, redeemer, ref_of(3), sweep_tx()),
+    vault.spend(None, bytearray.concat(pk_c, sig_sweep), ref_of(2), sweep_tx()),
+    // The second deposit defers to the first, so its redeemer can be empty.
+    vault.spend(None, #"", ref_of(3), sweep_tx()),
   }
+}
+
+test first_deposit_at_an_address_must_carry_the_signature() {
+  !vault.spend(None, #"", ref_of(2), sweep_tx())
+}
+
+test deferring_needs_an_earlier_input_with_the_same_key() {
+  // B's deposit comes first, but it's a different key: A's deposit must still be signed.
+  !vault.spend(None, #"", ref_of(1), tx_with([vault_input(0, pk_b), vault_input(1, pk_a)], pay_outputs()))
 }
 
 test rejects_changed_amount() {
