@@ -1,0 +1,11 @@
+name = "cardanochest/cardano-pq-vault"
+version = "0.0.0"
+compiler = "v1.1.21"
+plutus = "v3"
+license = "Apache-2.0"
+description = "Winternitz-style post-quantum vault for Cardano: WOTS+C one-time keys, rotated on every spend"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v3.1.0"
+source = "github"
