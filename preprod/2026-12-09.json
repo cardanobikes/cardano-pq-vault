@@ -125,5 +125,39 @@
    "a signature with one bit flipped"
   ]
  },
- "koios": "every script execution reported valid"
+ "koios": "every script execution reported valid",
+ "rewrap_test": {
+  "question": "can a third party resubmit a pending vault spend under a different transaction id?",
+  "answer": "yes",
+  "deposit": {
+   "tx": "00f91638a6f7b90f677ed679237ade38b7da0a79b6f2d849f975edb44dd3bce9",
+   "block": 5510050,
+   "what": "30 tADA to key 3, 20 tADA to an unrelated key"
+  },
+  "owner": {
+   "tx_id_never_on_chain": "ac8dcb3959b9449c71df0e80b27dd107f5692ae16096cafe3ec2c4f7d7fe95aa",
+   "intent": "17440d7861886c1f9fb8e74a0916e741ea9e12d7d1d0c48632c12612cf936e8c",
+   "fee": 389987,
+   "fee_over_minimum": 5000,
+   "result": "rejected after the re-wrap: all inputs spent"
+  },
+  "rewrap": {
+   "tx": "cec2ce77f17bba4efa4cede02566b796e5fe72733d8dfc6678d318b3dbf1c318",
+   "block": 5510055,
+   "size": 2658,
+   "fee": 389987,
+   "changed": [
+    "collateral (the unrelated key's)",
+    "TTL invalid_after 141166353",
+    "metadata {674: {msg: [re-wrapped]}}",
+    "vkey witness"
+   ],
+   "redeemer": "the owner's, byte for byte",
+   "used": {
+    "steps": 404565771,
+    "memory": 1000212
+   }
+  },
+  "fee_limit": "a 76-character metadata note needed a 390,751 fee against the fixed 389,987 and did not fit"
+ }
 }

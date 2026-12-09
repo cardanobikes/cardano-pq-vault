@@ -24,6 +24,10 @@ The intent is blake2b_256("cardanochest/pq-vault/v3" || serialiseData(input refe
 serialiseData(outputs)), with inputs in the ledger's order and outputs as Plutus V3 TxInfo sees
 them. The Plutus Data encoder is from cardanochest/cardano-falcon-wallet (offchain/pdata.py).
 Outputs carrying native tokens are refused rather than guessed at.
+
+Sign only when the inputs are confirmed, and never chain unconfirmed spends: a pending spend can be
+resubmitted by anyone under a different transaction id (other collateral, TTL or metadata), so a
+spend signed against the expected id would die and burn its one-time key (README, rule 7).
 """
 import hashlib, json, os, sys
 

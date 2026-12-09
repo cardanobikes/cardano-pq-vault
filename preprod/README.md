@@ -108,3 +108,15 @@ SW=$(cardano-cli conway transaction txid --tx-file sweep.signed --output-text)
 ## 3. Key 2 pays everything out
 
 The input is `$SW#1`, worth `V=$(cardano-cli conway query utxo --testnet-magic 1 --socket-path $SOCK --tx-in $SW#1 --output-json | jq '.[].value.lovelace')`. Use one output, `--tx-out $PAY+$((V - FEE2))`, declared units `"(388500000,1002000)"`, and the same steps as above, signing with `pqv.py sign 2`.
+
+## Re-wrap test
+
+Does the signature pin the transaction id? It doesn't. Key 3 signed a spend (5 tADA out, the rest to key 4) that the owner built and signed but didn't submit: transaction id `ac8dcb39…`, with no TTL or metadata and the fee 5,000 lovelace over the minimum. An unrelated key took the 2,128-byte redeemer out of that signed transaction. It rebuilt the transaction with its own collateral, a TTL and the metadata `{"674":{"msg":["re-wrapped"]}}`, signed it with its own key, and submitted it.
+
+| | Transaction | Result |
+|---|---|---|
+| Deposit: 30 tADA to key 3, 20 tADA to the unrelated key | [00f91638…](https://preprod.cardanoscan.io/transaction/00f91638a6f7b90f677ed679237ade38b7da0a79b6f2d849f975edb44dd3bce9) | confirmed |
+| Re-wrapped spend: same intent and redeemer, other collateral, TTL, metadata | [cec2ce77…](https://preprod.cardanoscan.io/transaction/cec2ce77f17bba4efa4cede02566b796e5fe72733d8dfc6678d318b3dbf1c318) | confirmed; script valid |
+| The owner's own spend, `ac8dcb39…` | never on chain | rejected: its input was already spent |
+
+The funds went where key 3 signed, and neither collateral was taken. The fee limits what a re-wrapper can add, because the signed inputs and outputs fix it. The owner's 5,000-lovelace margin fit the TTL and a 10-character note; a 76-character note didn't fit. A collateral swap costs nothing extra and changes the id on its own. Hence operating rule 7: sign only from confirmed outputs, and never chain unconfirmed spends.
