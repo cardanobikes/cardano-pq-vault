@@ -6,6 +6,19 @@ A post-quantum vault for Cardano that works today, with no new builtins. ADA sit
 
 Not audited. The keys in this repository are test keys.
 
+## Prior art
+
+[HarmonicLabs/winternitz-vault](https://github.com/HarmonicLabs/winternitz-vault) did this first on Cardano. It's a Winternitz vault (blake2b-256, w = 16, 64 + 3 checksum chains, 2,144-byte signatures) that signs `blake2b_256(serialiseData(inputs) ++ serialiseData(outputs))` instead of the transaction id, accepts deposits with no datum, rotates its key on every spend, and has run end to end on a cardano-node 11.0 devnet. It keeps one stable address by holding the current key's hash in a key UTxO marked by an NFT.
+
+This repository takes a different route:
+- WOTS+C, with no checksum chains: the signer grinds a counter until the digits sum to S.
+- LM-OTS framing, which tweaks every hash step with its position.
+- The key's hash bound into each address, instead of a key UTxO and NFT.
+- A domain-tagged message over input references.
+- One signature check per address.
+
+The per-step tweak defends against multi-target attacks across chain positions and keys, at a price. Measured with the same judge on the signature check alone, HarmonicLabs' check costs about 0.060 ADA. This repository's WOTS+C check costs 0.078, about a third of it for the tweak.
+
 ## How it works
 
 | | |
@@ -121,6 +134,7 @@ python3 gen/vectors.py sign intents.txt
 
 ## Credits and sources
 
+- **HarmonicLabs/winternitz-vault:** the first Winternitz vault on Cardano and prior art for this repository (see Prior art above), including signing the serialised inputs and outputs instead of the transaction id: https://github.com/HarmonicLabs/winternitz-vault
 - **Solana Winternitz Vault** (Dean Little): the vault pattern of one-time hash-based keys rotated on every spend: https://decrypt.co/299511
 - **WOTS+C:** Hülsing, Kudinov, Ronen and Yogev, "SPHINCS+C: Compressing SPHINCS+ With (Almost) No Cost", IEEE S&P 2023. **LM-OTS framing:** RFC 8554 (McGrew, Curcio, Fluhrer).
 - **Signed intents and domain separation:** the Cardano Developer Portal's guidance on signature domain separation: https://developers.cardano.org/docs/developers/curriculum/smart-contracts/advanced/security/vulnerabilities/signature-domain-separation/
