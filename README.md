@@ -2,7 +2,7 @@
 
 A post-quantum vault for Cardano that works today, with no new builtins. ADA sits at an address tied to a hash-based one-time key (WOTS+C), is spent with a 2,080-byte signature checked in Plutus V3, and moves to a new key's address on every spend. It's the Cardano counterpart of Solana's Winternitz Vault, using the [aiken-wots-c](https://github.com/cardanochest/aiken-wots-c) verifier. For a reusable address, see [cardano-slh-dsa-wallet](https://github.com/cardanochest/cardano-slh-dsa-wallet) (FIPS 205) and [cardano-falcon-wallet](https://github.com/cardanochest/cardano-falcon-wallet).
 
-**Cost:** 0.0868 ADA to execute a spend (404M CPU and 1.0M memory, 4% and 6% of a transaction's limits; 1,595-byte script), measured with a full ScriptContext on improve.blue's `uplc-judge` and its pinned PV11 cost model. Sweeping several deposits at one address checks the signature once: two cost 0.0903 ADA. A whole spend should cost about 0.39 ADA in fees, roughly twice an ordinary payment, mostly because of the signature's size (estimate below).
+**Cost:** 0.0868 ADA to execute a spend (404M CPU and 1.0M memory, 4% and 6% of a transaction's limits; 1,595-byte script), measured with a full ScriptContext on improve.blue's `uplc-judge` and its pinned PV11 cost model. Sweeping several deposits at one address checks the signature once: two cost 0.0903 ADA. On Cardano's preprod testnet a whole spend cost 0.38–0.39 ADA in fees, roughly twice an ordinary payment, mostly because of the signature's size (below).
 
 Not audited. The keys in this repository are test keys.
 
@@ -46,7 +46,7 @@ The per-step tweak defends against multi-target attacks across chain positions a
 5. **Staking:** the stake credential holds the key hash, so funds at a vault address can't be delegated. The collateral input and its Ed25519 witness are still classical, but collateral is only taken if the script fails.
 6. **Grinding:** at S = 640 the signer tries about 1.4 million counters on average to find a digest whose digits sum to S. That's a few seconds in plain Python and milliseconds in native code.
 
-The off-chain side must compute the message from exactly the Data the ledger gives the script (Plutus V3 `TxInfo` inputs and outputs). The surest way is to evaluate the vault's `pq_vault.intent` on the transaction before signing. In this repository the test messages are traced from Aiken. A Python implementation that reproduces them byte for byte is in [cardano-falcon-wallet](https://github.com/cardanochest/cardano-falcon-wallet) (`offchain/pdata.py`, with this repository's domain tag).
+The off-chain side must compute the message from exactly the Data the ledger gives the script (Plutus V3 `TxInfo` inputs and outputs). `offchain/pqv.py` does this from a cardano-cli transaction file: it puts the inputs in ledger order and turns the outputs into the Data the script sees. It then signs with a key derived from a seed and a counter, and refuses to sign a second message with any key. On preprod its messages matched the ledger's byte for byte; any difference would have failed the signature check. Its Plutus Data encoder is [cardano-falcon-wallet](https://github.com/cardanochest/cardano-falcon-wallet)'s `offchain/pdata.py`, and `pqv.py selftest` checks it against the test vectors here, whose messages are traced from Aiken.
 
 The address binds the key through a 224-bit hash. A quantum computer speeds up finding a second key with the same hash to about 2^112 work at best.
 
@@ -69,21 +69,35 @@ The address binds the key through a 224-bit hash. A quantum computer speeds up f
 
 The bare verifier costs 0.0780 ADA, so decoding the context, building the message and the address checks add about 0.009 ADA.
 
-## Fee estimate for a whole spend
+## On preprod
 
-Not measured on chain. With mainnet parameters (44 lovelace per byte plus 155,381; 15 lovelace per reference-script byte) and a transaction of about 2.75 KB (2.1 KB of it the redeemer), using the vault as a reference script:
+The vault made real spends on Cardano's preprod testnet on 9 December 2026. Two ordinary deposits with no datum were swept with one signature check to the next key, which then paid everything out. Each spend was built with cardano-cli. `offchain/pqv.py` read its intent back from the transaction body and signed it, and the finished transaction went through the ledger's own script evaluator before it was submitted. [Koios](https://preprod.koios.rest) reports every script as valid.
+
+| Step | Transaction | Fee | Execution used |
+|---|---|---|---|
+| Deposit 100 and 50 tADA to key 1 (an ordinary payment, no datum) and publish the vault as a reference script | [6bd7c73b…](https://preprod.cardanoscan.io/transaction/6bd7c73bd1ac89451261b513b967fb44304841d1099168dc2aafa1de62135f28) | 246,857 | none |
+| Sweep both deposits with one signature: 5 tADA out, the rest to key 2 | [4384f096…](https://preprod.cardanoscan.io/transaction/4384f0964c10f27198df220b88ebe0cec34f0d17a5ce65c3babc600c823bbf43) | 389,028 | 87,010 (408.1M CPU, 998,071 memory), plus 4,219 for the deposit that defers |
+| Key 2 pays everything out to a classical address | [50987982…](https://preprod.cardanoscan.io/transaction/509879825d15e9c9e54abc8815f146ae5abf67cee844bce738c82e4162654c9a) | 377,366 | 85,205 (385.8M CPU, 994,646 memory) |
+
+Amounts in lovelace. Each key signed once, and nothing went back to a key's own address.
+
+Where the sweep's fee went:
 
 | Part | Lovelace |
 |---|---|
-| Size: 155,381 + 44 × ~2,750 | ~276,000 |
-| Execution (measured) | 86,784 |
-| Reference script: 15 × 1,595 | 23,925 |
-| **Total** | **~0.39 ADA** |
+| Size: 155,381 + 44 × 2,639 bytes | 271,497 |
+| Execution, at the declared budget (1.3% over what it used) | 92,429 |
+| Reference script: 15 × 1,598 bytes | 23,970 |
+| Margin over the minimum | 1,132 |
+| **Total** | **389,028** |
+
+The ledger's ScriptContext costs a little more than the Aiken-traced one in `measure/`. Across 22 dry runs through the ledger's evaluator, the sweep's signed input used 407–410M CPU, against 394.7M on the judge. The cost hardly depends on the signature: WOTS+C fixes the digit sum, so every signature walks the same number of hash steps. That matters here because a key signs once, so the fee, the outputs and the budget must all be fixed before the signature exists.
+
+Vault script `f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a`: the bytes in `plutus.json`, rebuilt identically with Aiken v1.1.21. [preprod/](preprod/) has the commands and a record of the run.
 
 ## Limits
 
-- **Not yet run on a testnet.** The ScriptContext comes from Aiken's stdlib types, which mirror the ledger's encoding, but no ledger-built transaction has gone through it.
-- **Not audited.** S = 640 follows the aiken-wots-c tuning; the verifier must be regenerated for another S.
+- **Not audited.** It has run on preprod (above), not on mainnet. S = 640 follows the aiken-wots-c tuning; the verifier must be regenerated for another S.
 
 ## Changes
 
@@ -111,6 +125,12 @@ uplc-judge import measure/vault_spend.json --out vault.flat.hex
 uplc-judge eval --program vault.flat.hex --cases measure/cases.json
 ```
 
+Check the off-chain encoder and signer against the test vectors (Python 3, no packages):
+
+```
+python3 offchain/pqv.py selftest
+```
+
 Regenerate the test vectors (Python 3; `aiken check -m show_intents` traces the messages):
 
 ```
@@ -131,6 +151,8 @@ python3 gen/vectors.py sign intents.txt
 - `lib/vault_vectors.ak`: generated test keys and signatures.
 - `gen/`: test-vector generator and the Python WOTS+C reference.
 - `measure/`: the judge inputs and results.
+- `offchain/pqv.py`: keys, addresses, the message from a cardano-cli transaction, and a signer that refuses to sign twice.
+- `preprod/`: the preprod run's commands and record.
 
 ## Credits and sources
 
@@ -139,6 +161,7 @@ python3 gen/vectors.py sign intents.txt
 - **WOTS+C:** Hülsing, Kudinov, Ronen and Yogev, "SPHINCS+C: Compressing SPHINCS+ With (Almost) No Cost", IEEE S&P 2023. **LM-OTS framing:** RFC 8554 (McGrew, Curcio, Fluhrer).
 - **Signed intents and domain separation:** the Cardano Developer Portal's guidance on signature domain separation: https://developers.cardano.org/docs/developers/curriculum/smart-contracts/advanced/security/vulnerabilities/signature-domain-separation/
 - **Aiken** and **aiken-lang/stdlib** (v3.1.0).
+- **IntersectMBO** cardano-node and cardano-cli, **IOG**'s Mithril (which bootstrapped the preprod node) and **Koios** (an independent check that the preprod transactions landed with valid scripts).
 - **Ryun1 / improve.blue:** the `uplc-judge` and its pinned cost model.
 - **This repository:** cardanochest (BIKES stake pool), author. Research, code and measurements were done with Claude (Anthropic) as an AI assistant.
 

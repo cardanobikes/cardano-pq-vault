@@ -1,0 +1,129 @@
+{
+ "network": "preprod (testnet magic 1), protocol version 11.0",
+ "date": "2026-12-09",
+ "software": {
+  "cardano-node": "11.1.2, bootstrapped from a Mithril preprod snapshot",
+  "cardano-cli": "11.2.3.0",
+  "offchain": "offchain/pqv.py"
+ },
+ "script": {
+  "hash": "f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a",
+  "bytes": 1598,
+  "source": "plutus.json (vault.vault.spend), rebuilt identically with Aiken v1.1.21",
+  "reference_utxo": "6bd7c73bd1ac89451261b513b967fb44304841d1099168dc2aafa1de62135f28#2"
+ },
+ "keys": {
+  "1": {
+   "address": "addr_test1xre30f3wnetd2cn3ecyt0zj6aeztl0jcccuzg2frrklwcwhg55qjhut7uc585380prqplcgsevzxjxt0aadury068tgqzm5cef",
+   "signed_intent": "c04a3aed191f8b8a18d9c810b67033775f5b6269c5264dccc42b836d8685a464"
+  },
+  "2": {
+   "address": "addr_test1xre30f3wnetd2cn3ecyt0zj6aeztl0jcccuzg2frrklwcwkuf2xmvgwd4nld784gj3f6w7ad8q3gka2q2vpf35ejsynses90rz",
+   "signed_intent": "eef3556b5e4db518a78a84dc19b4c404615bbb74bff78d204f007463537524fa"
+  }
+ },
+ "classical_address": "addr_test1vrfvydzfh425407m4jz3g7598zy5cx93nj3th04jchxd4xss3pd9g",
+ "transactions": [
+  {
+   "step": "deposit",
+   "tx": "6bd7c73bd1ac89451261b513b967fb44304841d1099168dc2aafa1de62135f28",
+   "block": 5509957,
+   "size": 1975,
+   "fee": 246857,
+   "what": "100 and 50 tADA to key 1 with no datum (#0, #1), the vault as a reference script (#2), change (#3, later the collateral)"
+  },
+  {
+   "step": "sweep",
+   "tx": "4384f0964c10f27198df220b88ebe0cec34f0d17a5ce65c3babc600c823bbf43",
+   "block": 5509959,
+   "size": 2639,
+   "fee": 389028,
+   "what": "both deposits at key 1 with one signature: 5 tADA to the classical address, 144.610972 tADA to key 2",
+   "intent": "c04a3aed191f8b8a18d9c810b67033775f5b6269c5264dccc42b836d8685a464",
+   "redeemers": [
+    {
+     "input": "#0",
+     "redeemer": "pk || signature (2,128 bytes)",
+     "declared": {
+      "steps": 412500000,
+      "memory": 1013000
+     },
+     "used": {
+      "steps": 408050823,
+      "memory": 998071
+     },
+     "lovelace": 87010
+    },
+    {
+     "input": "#1",
+     "redeemer": "empty",
+     "declared": {
+      "steps": 21000000,
+      "memory": 47200
+     },
+     "used": {
+      "steps": 20913637,
+      "memory": 46977
+     },
+     "lovelace": 4219
+    }
+   ]
+  },
+  {
+   "step": "close",
+   "tx": "509879825d15e9c9e54abc8815f146ae5abf67cee844bce738c82e4162654c9a",
+   "block": 5509960,
+   "size": 2527,
+   "fee": 377366,
+   "what": "key 2's UTxO, everything (144.233606 tADA) to the classical address",
+   "intent": "eef3556b5e4db518a78a84dc19b4c404615bbb74bff78d204f007463537524fa",
+   "redeemers": [
+    {
+     "input": "4384f096...#1",
+     "redeemer": "pk || signature (2,128 bytes)",
+     "declared": {
+      "steps": 388500000,
+      "memory": 1002000
+     },
+     "used": {
+      "steps": 385761471,
+      "memory": 994646
+     },
+     "lovelace": 85205
+    }
+   ]
+  }
+ ],
+ "dry_runs": {
+  "how": "cardano-cli conway transaction calculate-plutus-script-cost offline: the ledger builds the ScriptContext from the transaction and a UTxO file and runs the script with preprod's cost model",
+  "sweep_signed_input_22_keys": {
+   "steps": [
+    407392579,
+    410329555
+   ],
+   "memory": [
+    995267,
+    1008383
+   ]
+  },
+  "close_22_keys": {
+   "steps": [
+    384710105,
+    386243715
+   ],
+   "memory": [
+    990040,
+    996748
+   ]
+  },
+  "also_passed": [
+   "inputs given out of ledger order",
+   "the vault script from a reference input",
+   "outputs with an inline datum, a datum hash and a reference script"
+  ],
+  "rejected": [
+   "a signature with one bit flipped"
+  ]
+ },
+ "koios": "every script execution reported valid"
+}
