@@ -33,7 +33,7 @@ Not audited. The keys in this repository are test keys.
 5. **Staking:** the stake credential holds the key hash, so funds at a vault address can't be delegated. The collateral input and its Ed25519 witness are still classical, but collateral is only taken if the script fails.
 6. **Grinding:** at S = 640 the signer tries about 1.4 million counters on average to find a digest whose digits sum to S. That's a few seconds in plain Python and milliseconds in native code.
 
-The off-chain side must compute the message from exactly the Data the ledger gives the script (Plutus V3 `TxInfo` inputs and outputs). The surest way is to evaluate the vault's `pq_vault.intent` on the transaction before signing. In this repository the test messages are traced from Aiken.
+The off-chain side must compute the message from exactly the Data the ledger gives the script (Plutus V3 `TxInfo` inputs and outputs). The surest way is to evaluate the vault's `pq_vault.intent` on the transaction before signing. In this repository the test messages are traced from Aiken. A Python implementation that reproduces them byte for byte is in [cardano-falcon-wallet](https://github.com/cardanochest/cardano-falcon-wallet) (`offchain/pdata.py`, with this repository's domain tag).
 
 The address binds the key through a 224-bit hash. A quantum computer speeds up finding a second key with the same hash to about 2^112 work at best.
 
