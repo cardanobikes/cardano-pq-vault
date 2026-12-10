@@ -1,0 +1,60 @@
+{
+ "run": "cardano-pq-vault v4 (BIKES) on preprod, 10 December 2026",
+ "domain": "BIKES/pq-vault/v4",
+ "script": {
+  "hash": "b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5",
+  "size": 1591
+ },
+ "declared_budget": {
+  "signing_run": [
+   450000000,
+   1100000
+  ],
+  "deferring_run": [
+   25000000,
+   60000
+  ]
+ },
+ "transactions": {
+  "deposit": {
+   "txid": "da116501888847309bcfc9c18fae2a14e169586bdf7fb5248497a46855908302",
+   "fee": 246373,
+   "note": "100 and 50 tADA to key 1, v4 reference script at #2"
+  },
+  "sweep": {
+   "txid": "b87410afa61bc1e03a6d98df880979466f92cf1ee91a48d0373a1835eb957f52",
+   "fee": 397674,
+   "intent": "d79801da8214858304cd0aec070e8fc013b199b62ea8b8f122a22864a24ce5ba",
+   "runs": [
+    {
+     "cpu": 408572711,
+     "mem": 1000075,
+     "lovelace": 87163
+    },
+    {
+     "cpu": 20913637,
+     "mem": 46977,
+     "lovelace": 4219
+    }
+   ]
+  },
+  "close": {
+   "txid": "03501328c06656e1056e14aa67cf4bb87d42d5ccdb8aadd7aa3891caf0fef653",
+   "fee": 387349,
+   "intent": "9b341b61185809488efe5086b2eb8f29e4e959be74a3272071cf07c7d87e0ada",
+   "runs": [
+    {
+     "cpu": 386203359,
+     "mem": 996150,
+     "lovelace": 85324
+    }
+   ]
+  }
+ },
+ "stray_deposit": {
+  "txid": "6223404fa8a137e38917abb51c96cfb7870344451f3df62eb450c4e92972d6c5",
+  "note": "first attempt: pqv.py still built addresses for the v3 script, so 100 + 50 tADA went to v3-script addresses of that run's key 1; the sweep was refused by the evaluator before submitting. Those two UTxOs stay unspent."
+ },
+ "checked": "Koios tx_info: every script valid",
+ "commands": "v4-run.sh"
+}

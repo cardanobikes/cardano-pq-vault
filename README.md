@@ -1,5 +1,7 @@
 # cardano-pq-vault
 
+**Current version: v4, the BIKES vault** (domain tag `BIKES/pq-vault/v4`), run on preprod on 10 December 2026 ([On preprod](#on-preprod)).
+
 A post-quantum vault for Cardano that works today, with no new builtins. ADA sits at an address tied to a hash-based one-time key (WOTS+C), is spent with a 2,080-byte signature checked in Plutus V3, and moves to a new key's address on every spend. It's the Cardano counterpart of Solana's Winternitz Vault, using the [aiken-wots-c](https://github.com/cardanobikes/aiken-wots-c) verifier. For a reusable address, see [cardano-slh-dsa-wallet](https://github.com/cardanobikes/cardano-slh-dsa-wallet) (FIPS 205) and [cardano-falcon-wallet](https://github.com/cardanobikes/cardano-falcon-wallet).
 
 **Cost:** 0.0868 ADA to execute a spend (404M CPU and 1.0M memory, 4% and 6% of a transaction's limits; 1,595-byte script), measured with a full ScriptContext on improve.blue's `uplc-judge` and its pinned PV11 cost model. Sweeping several deposits at one address checks the signature once: two cost 0.0903 ADA. On Cardano's preprod testnet a whole spend cost 0.38–0.39 ADA in fees, roughly twice an ordinary payment, mostly because of the signature's size (below).
@@ -26,7 +28,7 @@ The per-step tweak defends against multi-target attacks across chain positions a
 | Address | Payment credential: this script. Stake credential: `blake2b_224(pk)`, where pk is the 48-byte WOTS+C public key `I ‖ K`. Each key has its own address (`pq_vault.vault_address`) |
 | Datum | None needed. Deposits can carry any datum or none |
 | Redeemer | `pk ‖ signature` (48 + 2,080 bytes) on the first input at an address; any redeemer, such as an empty one, on the others |
-| Signed message | `blake2b_256("cardanochest/pq-vault/v3" ‖ cbor(input references) ‖ cbor(outputs))` |
+| Signed message | `blake2b_256("BIKES/pq-vault/v4" ‖ cbor(input references) ‖ cbor(outputs))` |
 | Rules | For the first input at an address: the redeemer is exactly 2,128 bytes; pk hashes to the address's stake credential; no output goes back to this key's address; the signature verifies. Later inputs at the same address pass |
 
 **Why the key lives in the address.** In Plutus V3 a script UTxO can be spent without a datum, and an ordinary wallet sending ADA to an address attaches none. Binding the key to the address means every deposit is spendable, whatever the sender's wallet does.
@@ -72,6 +74,18 @@ The bare verifier costs 0.0780 ADA, so decoding the context, building the messag
 
 ## On preprod
 
+**v4, the BIKES vault, on 10 December 2026:** the same three steps with the domain tag `BIKES/pq-vault/v4` and new keys. [Koios](https://preprod.koios.rest) reports every script as valid.
+
+| Step | Transaction | Fee | Execution used |
+|---|---|---|---|
+| Deposit 100 and 50 tADA to key 1 and publish the v4 vault as a reference script | [da116501…](https://preprod.cardanoscan.io/transaction/da116501888847309bcfc9c18fae2a14e169586bdf7fb5248497a46855908302) | 246,373 | none |
+| Sweep both deposits with one signature: 5 tADA out, the rest to key 2 | [b87410af…](https://preprod.cardanoscan.io/transaction/b87410afa61bc1e03a6d98df880979466f92cf1ee91a48d0373a1835eb957f52) | 397,674 | 87,163 (408.6M CPU, 1,000,075 memory), plus 4,219 for the deposit that defers |
+| Key 2 pays everything out to a classical address | [03501328…](https://preprod.cardanoscan.io/transaction/03501328c06656e1056e14aa67cf4bb87d42d5ccdb8aadd7aa3891caf0fef653) | 387,349 | 85,324 (386.2M CPU, 996,150 memory) |
+
+The fees are about 9,000 lovelace above v3's because this run declared a roomier budget (450M CPU, 1.1M memory for the run that checks). v4 script: `b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5` (1,591 bytes). A first v4 deposit, [6223404f…](https://preprod.cardanoscan.io/transaction/6223404fa8a137e38917abb51c96cfb7870344451f3df62eb450c4e92972d6c5), went to addresses under the v3 script because `pqv.py` still carried the v3 hash; its sweep was refused by the evaluator before anything was submitted, and `pqv.py` now has the v4 hash.
+
+**v3, on 9 December 2026:**
+
 The vault made real spends on Cardano's preprod testnet on 9 December 2026. Two ordinary deposits with no datum were swept with one signature check to the next key, which then paid everything out. Each spend was built with cardano-cli. `offchain/pqv.py` read its intent back from the transaction body and signed it, and the finished transaction went through the ledger's own script evaluator before it was submitted. [Koios](https://preprod.koios.rest) reports every script as valid.
 
 | Step | Transaction | Fee | Execution used |
@@ -94,7 +108,7 @@ Where the sweep's fee went:
 
 The ledger's ScriptContext costs a little more than the Aiken-traced one in `measure/`. Across 22 dry runs through the ledger's evaluator, the sweep's signed input used 407–410M CPU, against 394.7M on the judge. The cost hardly depends on the signature: WOTS+C fixes the digit sum, so every signature walks the same number of hash steps. That matters here because a key signs once, so the fee, the outputs and the budget must all be fixed before the signature exists.
 
-Vault script `f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a`: the bytes in `plutus.json`, rebuilt identically with Aiken v1.1.21. [preprod/](preprod/) has the commands and a record of the run.
+The v3 vault script was `f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a`; `plutus.json` now holds v4, `b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5`, rebuilt identically with Aiken v1.1.21. [preprod/](preprod/) has the commands and a record of the run.
 
 ## Limits
 
@@ -102,7 +116,8 @@ Vault script `f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a`: the byt
 
 ## Changes
 
-- **v3 (current):** one signature check per address per transaction; later deposits at the address defer to the first. The domain tag is `cardanochest/pq-vault/v3`.
+- **v4 (current), the BIKES vault:** v3 with the domain tag `BIKES/pq-vault/v4`; `pqv.py` derives keys under `BIKES/pq-vault/key`. Same logic and costs as v3.
+- **v3:** one signature check per address per transaction; later deposits at the address defer to the first. The domain tag was `cardanochest/pq-vault/v3`.
 - **v2:** the key is bound to the address, so deposits need no datum. Each deposit in a sweep checked the signature again.
 - **v1 (first commit), don't use:** the key was kept in an inline datum, so a deposit without a datum, which is what ordinary wallets send, could never be spent.
 

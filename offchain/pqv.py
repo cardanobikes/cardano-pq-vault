@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pqv.py: off-chain helper for cardano-pq-vault v3 (github.com/cardanobikes/cardano-pq-vault).
+"""pqv.py: off-chain helper for cardano-pq-vault v4 (github.com/cardanobikes/cardano-pq-vault).
 
 Python 3.8+, standard library only. Works with cardano-cli transaction files.
 
@@ -20,7 +20,7 @@ keys/used-N and refuses a different one. Asking again for the same intent return
 signature, which is what a resubmission needs. If a signed transaction never left this machine,
 `sign N TX OUT --discard-unsubmitted` replaces the record.
 
-The intent is blake2b_256("cardanochest/pq-vault/v3" || serialiseData(input references) ||
+The intent is blake2b_256("BIKES/pq-vault/v4" || serialiseData(input references) ||
 serialiseData(outputs)), with inputs in the ledger's order and outputs as Plutus V3 TxInfo sees
 them. The Plutus Data encoder is from cardanobikes/cardano-falcon-wallet (offchain/pdata.py).
 Outputs carrying native tokens are refused rather than guessed at.
@@ -31,8 +31,8 @@ spend signed against the expected id would die and burn its one-time key (README
 """
 import hashlib, json, os, sys
 
-DOMAIN = b"cardanochest/pq-vault/v3"
-VAULT_HASH = bytes.fromhex("f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a")
+DOMAIN = b"BIKES/pq-vault/v4"
+VAULT_HASH = bytes.fromhex("b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5")
 S = 640                     # required digit sum of the message digest (aiken-wots-c v10)
 REDEEMER_LEN = 48 + 2080    # pk || signature
 KEYDIR = os.environ.get("PQV_KEYS", "keys")
@@ -320,7 +320,7 @@ def master_seed():
     return m
 
 def secret_key(n):
-    seed = H(master_seed() + b"cardanochest/pq-vault/key" + n.to_bytes(4, "big"))
+    seed = H(master_seed() + b"BIKES/pq-vault/key" + n.to_bytes(4, "big"))
     return H(seed + b"I")[:16], [H(seed + bytes([i])) for i in range(64)]
 
 def describe(refs, outs):
@@ -409,7 +409,7 @@ def cmd_verify(n, txpath, rpath):
     sys.exit(0 if ok else 1)
 
 def selftest():
-    """Repo test vectors (cardano-pq-vault v3, lib/vault_vectors.ak): key a, the `pay` intent
+    """Repo test vectors (cardano-pq-vault v4, lib/vault_vectors.ak): key a, the `pay` intent
     traced by `aiken check -m show_intents`, and the signature hash."""
     def test_key(label):
         seed = hashlib.sha256(b"pq-vault test key " + label).digest()
@@ -432,9 +432,9 @@ def selftest():
     body = {0: Tag(258, [[b"\xaa" * 32, 0]]), 1: [{0: payee, 1: 5_000_000}, [nxt, 94_600_000]], 2: 400_000}
     refs = sorted((bytes(t), ix) for t, ix in cbor_decode(cb(body)).get(0).value)
     msg = intent_of(refs, cbor_decode(cb(body)).get(1))
-    assert msg.hex() == "c83fcc26af8e4a073fd1a9c8048b0a42c66bca7ebd8b690281b043ab7d447a1f", "intent"
+    assert msg.hex() == "29215cf8157e435983a3c631370016ed394a8d4e8c2e706e0476d5d7c56c6950", "intent"
     sig = wots_sign(*ka, msg)
-    assert hashlib.sha256(sig).hexdigest() == "bfdb39c0c18e2778c91db845ac61bf4501a7c1b77de7838a67fcf5c6b1734cdd", "signature"
+    assert hashlib.sha256(sig).hexdigest() == "a8d4b4f1380e8802b3f8802a15ccaa9999ee26408aed4ad98b8e3f9c40b5b2b4", "signature"
     assert wots_verify(pk_a, msg, sig) and not wots_verify(pk_a, bytes(32), sig)
     print("selftest OK: key derivation, intent from a ledger tx body, signature all match the repo vectors")
 

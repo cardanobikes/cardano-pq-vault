@@ -7,7 +7,7 @@ use cardano/address.{Address, from_script, with_delegation_script}
 use cardano/transaction.{Output, OutputReference}
 
 /// Domain tag, so a vault signature can't be reused as a signature for anything else.
-pub const domain = "cardanochest/pq-vault/v3"
+pub const domain = "BIKES/pq-vault/v4"
 
 /// The vault address for one WOTS+C public key (48 bytes, I || K): the vault script as payment
 /// credential and blake2b_224(pk) in the stake credential. The key lives in the address, so a
