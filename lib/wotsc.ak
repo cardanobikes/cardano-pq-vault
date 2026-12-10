@@ -1,4 +1,4 @@
-//// WOTS+C verifier from github.com/cardanochest/aiken-wots-c (v10), generated for S = 640.
+//// WOTS+C verifier from github.com/cardanobikes/aiken-wots-c (v10), generated for S = 640.
 //// LM-OTS framing, SHA-256, w = 16, 64 chains, no checksum: the 64 digits of the message digest must sum to S.
 //// Digits are tested with byte comparisons on suffixes of d and d << 4, and hash steps are unrolled
 //// with constant step bytes, sharing tails across a dispatch tree weighted for S.

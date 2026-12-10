@@ -1,4 +1,4 @@
-name = "cardanochest/cardano-pq-vault"
+name = "cardanobikes/cardano-pq-vault"
 version = "0.0.0"
 compiler = "v1.1.21"
 plutus = "v3"

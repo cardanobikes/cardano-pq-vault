@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pqv.py: off-chain helper for cardano-pq-vault v3 (github.com/cardanochest/cardano-pq-vault).
+"""pqv.py: off-chain helper for cardano-pq-vault v3 (github.com/cardanobikes/cardano-pq-vault).
 
 Python 3.8+, standard library only. Works with cardano-cli transaction files.
 
@@ -22,7 +22,7 @@ signature, which is what a resubmission needs. If a signed transaction never lef
 
 The intent is blake2b_256("cardanochest/pq-vault/v3" || serialiseData(input references) ||
 serialiseData(outputs)), with inputs in the ledger's order and outputs as Plutus V3 TxInfo sees
-them. The Plutus Data encoder is from cardanochest/cardano-falcon-wallet (offchain/pdata.py).
+them. The Plutus Data encoder is from cardanobikes/cardano-falcon-wallet (offchain/pdata.py).
 Outputs carrying native tokens are refused rather than guessed at.
 
 Sign only when the inputs are confirmed, and never chain unconfirmed spends: a pending spend can be
@@ -270,7 +270,7 @@ def read_tx(path):
     return refs, body.get(1)
 
 def intent_of(refs, outs, domain=None):
-    """The other cardanochest wallets sign the same shape with their own domain tag."""
+    """The other cardanobikes wallets sign the same shape with their own domain tag."""
     ref_data = [Constr(0, [t, ix]) for t, ix in refs]
     return hashlib.blake2b((DOMAIN if domain is None else domain) + encode(ref_data)
                            + encode([output_data(o) for o in outs]), digest_size=32).digest()

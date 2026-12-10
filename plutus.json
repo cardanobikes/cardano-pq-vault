@@ -1,6 +1,6 @@
 {
   "preamble": {
-    "title": "cardanochest/cardano-pq-vault",
+    "title": "cardanobikes/cardano-pq-vault",
     "description": "Winternitz-style post-quantum vault for Cardano: WOTS+C one-time keys, rotated on every spend",
     "version": "0.0.0",
     "plutusVersion": "v3",
