@@ -1,6 +1,6 @@
 # cardano-pq-vault
 
-**Current version: v4, the BIKES vault** (domain tag `BIKES/pq-vault/v4`), run on preprod on 10 December 2026 ([On preprod](#on-preprod)).
+**Current version: v4, the BIKES vault** (domain tag `BIKES/pq-vault/v4`), run on preprod on 10 December 2026 ([On preprod](#on-preprod)). **v5** adds a classical path that the [BIKES quantum canary](https://github.com/cardanobikes/cardano-quantum-canary) closes ([v5](#v5-the-canary-gated-vault)); it ran on preprod on 11 December 2026.
 
 A post-quantum vault for Cardano that works today, with no new builtins. ADA sits at an address tied to a hash-based one-time key (WOTS+C), is spent with a 2,080-byte signature checked in Plutus V3, and moves to a new key's address on every spend. It's the Cardano counterpart of Solana's Winternitz Vault, using the [aiken-wots-c](https://github.com/cardanobikes/aiken-wots-c) verifier. For a reusable address, see [cardano-slh-dsa-wallet](https://github.com/cardanobikes/cardano-slh-dsa-wallet) (FIPS 205) and [cardano-falcon-wallet](https://github.com/cardanobikes/cardano-falcon-wallet).
 
@@ -110,12 +110,33 @@ The ledger's ScriptContext costs a little more than the Aiken-traced one in `mea
 
 The v3 vault script was `f317a62e9e56d56271ce08b78a5aee44bfbe58c6382429231dbeec3a`; `plutus.json` now holds v4, `b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5`, rebuilt identically with Aiken v1.1.21. [preprod/](preprod/) has the commands and a record of the run.
 
+## v5: the canary-gated vault
+
+`validators/vault_v5.ak` is v4 with a second way to spend. It's applied to two parameters: the policy of the canary's token and an owner's Ed25519 key hash. The redeemer of the first input at an address picks the path:
+
+- **Bytes** (pk || signature): the WOTS+C path, exactly as in v4 but under the domain tag `BIKES/pq-vault/v5`.
+- **`Classic`** (constructor 0): the owner signs the transaction (its key hash is a required signer) and a reference input holds the canary's token (empty name, quantity 1). Claiming the canary burns the token, so this path closes for good once someone publicly breaks the canary's secp256k1 key. From then on only the WOTS+C path is left.
+
+While the canary stands, a spend costs about what an ordinary payment costs and doesn't use up a one-time key; funds may even stay at the same address. `Classic` doesn't need the key in the address, so it also reaches funds sent by mistake to the bare script address. The limit is the canary's own: someone who breaks Ed25519 quietly, without claiming the canary, can use the `Classic` path.
+
+v4's script and its bytes are unchanged (`b80c5a08…`). v5 is 1,900 bytes unapplied; `aiken check` runs 37 tests, 20 of them v5's: the WOTS+C path under the v5 tag (a v4 signature is refused), and `Classic` with and without the owner, the canary, a fake canary (other policy, other name, quantity 2) or the canary spent instead of referenced.
+
+**On preprod, 11 December 2026** (record `preprod/2026-12-11-v5.json`, harness `preprod/v5run.py`). Script `0784a0b5c3521021b05e37f5aa1f61a8db7a5d0650c3238fb5f7bc27` (1,970 bytes applied), canary v2 policy `742cfbac…` (the real canary, unclaimed, shown as reference input `1b057c27…#0`).
+
+| Step | Tx | Fee | Script (CPU / memory) |
+|---|---|---|---|
+| Publish the script, deposit 100 tADA to key 1 and to key 2 | `0e0cdbbb…` | | |
+| `Classic`: 10 tADA out, change back to key 1's address | `eea1cf4a…` | **0.222875** | 18.4M / 62K (4,900 lovelace) |
+| WOTS+C: key 2's deposit paid out | `d9768f60…` | **0.396640** | 387.2M / 1.00M (85,718 lovelace) |
+| `Classic` without the canary / without the owner | refused by the node's evaluator (a control with both built) | | |
+
 ## Limits
 
 - **Not audited.** It has run on preprod (above), not on mainnet. S = 640 follows the aiken-wots-c tuning; the verifier must be regenerated for another S.
 
 ## Changes
 
+- **v5:** v4 plus the canary-gated `Classic` path (above); `pqv.py` takes `PQV_DOMAIN` and `PQV_VAULT_HASH` for it and writes the `Classic` redeemer.
 - **v4 (current), the BIKES vault:** v3 with the domain tag `BIKES/pq-vault/v4`; `pqv.py` derives keys under `BIKES/pq-vault/key`. Same logic and costs as v3.
 - **v3:** one signature check per address per transaction; later deposits at the address defer to the first. The domain tag was `cardanochest/pq-vault/v3`.
 - **v2:** the key is bound to the address, so deposits need no datum. Each deposit in a sweep checked the signature again.
@@ -162,6 +183,7 @@ python3 gen/vectors.py sign intents.txt
 ## Layout
 
 - `validators/vault.ak`: the validator and its tests.
+- `validators/vault_v5.ak`, `lib/pq_vault_v5.ak`, `lib/vault_vectors_v5.ak`, `gen/vectors_v5.py`: v5.
 - `lib/pq_vault.ak`: each key's address and the signed message.
 - `lib/wotsc.ak`: the WOTS+C verifier from aiken-wots-c (S = 640).
 - `lib/vault_vectors.ak`: generated test keys and signatures.
@@ -176,6 +198,7 @@ python3 gen/vectors.py sign intents.txt
 - **Solana Winternitz Vault** (Dean Little): the vault pattern of one-time hash-based keys rotated on every spend: https://decrypt.co/299511
 - **WOTS+C:** Hülsing, Kudinov, Ronen and Yogev, "SPHINCS+C: Compressing SPHINCS+ With (Almost) No Cost", IEEE S&P 2023. **LM-OTS framing:** RFC 8554 (McGrew, Curcio, Fluhrer).
 - **Signed intents and domain separation:** the Cardano Developer Portal's guidance on signature domain separation: https://developers.cardano.org/docs/developers/curriculum/smart-contracts/advanced/security/vulnerabilities/signature-domain-separation/
+- **BIKES quantum canary** (cardanobikes/cardano-quantum-canary), which v5's `Classic` path checks.
 - **Aiken** and **aiken-lang/stdlib** (v3.1.0).
 - **IntersectMBO** cardano-node and cardano-cli, **IOG**'s Mithril (which bootstrapped the preprod node) and **Koios** (an independent check that the preprod transactions landed with valid scripts).
 - **Ryun1 / improve.blue:** the `uplc-judge` and its pinned cost model.

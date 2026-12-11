@@ -4,11 +4,12 @@
 Python 3.8+, standard library only. Works with cardano-cli transaction files.
 
   pqv.py init                    create keys/master.seed (32 random bytes, mode 600)
-  pqv.py script BLUEPRINT OUT    the vault as a cardano-cli script file, from plutus.json
+  pqv.py script BLUEPRINT OUT [TITLE]  the vault as a cardano-cli script file, from plutus.json
   pqv.py addr N [--mainnet]      vault address of key N (preprod by default)
   pqv.py pk N                    key N's WOTS+C public key, I || K (48 bytes, hex)
   pqv.py placeholder OUT         stand-in redeemer of the real size (2,128 bytes), for drafts
   pqv.py empty OUT               empty redeemer, for later inputs at the same vault address
+  pqv.py classic OUT             v5's Classic redeemer (constructor 0): owner signs, canary shown
   pqv.py intent TX               the message a spend of TX signs, rebuilt from the tx file
   pqv.py sign N TX OUT           sign TX's intent with key N, write pk || sig as redeemer CBOR
   pqv.py verify N TX REDEEMER    check a redeemer against TX's intent and key N
@@ -31,8 +32,10 @@ spend signed against the expected id would die and burn its one-time key (README
 """
 import hashlib, json, os, sys
 
-DOMAIN = b"BIKES/pq-vault/v4"
-VAULT_HASH = bytes.fromhex("b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5")
+# v4 by default. For v5 (validators/vault_v5.ak, applied to a canary policy and an owner), set
+# PQV_DOMAIN=BIKES/pq-vault/v5 and PQV_VAULT_HASH to the applied script's hash.
+DOMAIN = os.environ.get("PQV_DOMAIN", "BIKES/pq-vault/v4").encode()
+VAULT_HASH = bytes.fromhex(os.environ.get("PQV_VAULT_HASH", "b80c5a08d415dcf8869491bfa27888a50b3dd299a5ba2c3877788ca5"))
 S = 640                     # required digit sum of the message digest (aiken-wots-c v10)
 REDEEMER_LEN = 48 + 2080    # pk || signature
 KEYDIR = os.environ.get("PQV_KEYS", "keys")
@@ -387,9 +390,11 @@ def cmd_sign(n, txpath, out, discard):
     print(describe(refs, outs), file=sys.stderr)
     print("key %d signed intent %s -> %s" % (n, msg.hex(), out), file=sys.stderr)
 
-def cmd_script(blueprint, out):
-    """Write the vault's spend validator from an Aiken blueprint as a cardano-cli script file."""
-    v = next(v for v in json.load(open(blueprint))["validators"] if v["title"].endswith(".spend"))
+def cmd_script(blueprint, out, title=None):
+    """Write the vault's spend validator from an Aiken blueprint as a cardano-cli script file
+    (v4's, or the validator named `title`, e.g. vault_v5.vault_v5.spend once applied)."""
+    v = next(v for v in json.load(open(blueprint))["validators"]
+             if (v["title"] == title if title else v["title"].endswith(".spend")))
     cc = bytes.fromhex(v["compiledCode"])
     h = hashlib.blake2b(b"\x03" + cc, digest_size=28).digest()
     if h != VAULT_HASH:
@@ -449,7 +454,7 @@ def main(argv):
     if cmd == "init":
         cmd_init()
     elif cmd == "script":
-        cmd_script(args[0], args[1])
+        cmd_script(args[0], args[1], args[2] if len(args) > 2 else None)
     elif cmd == "addr":
         print(show_address(vault_address(public_key(*secret_key(int(args[0]))), mainnet)))
     elif cmd == "pk":
@@ -458,6 +463,8 @@ def main(argv):
         write_redeemer(args[0], bytes(REDEEMER_LEN))
     elif cmd == "empty":
         write_redeemer(args[0], b"")
+    elif cmd == "classic":
+        open(args[0], "wb").write(bytes.fromhex("d87980"))
     elif cmd == "intent":
         refs, outs = read_tx(args[0])
         print(describe(refs, outs), file=sys.stderr)

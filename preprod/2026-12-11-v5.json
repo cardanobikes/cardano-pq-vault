@@ -1,0 +1,50 @@
+{
+ "script": "0784a0b5c3521021b05e37f5aa1f61a8db7a5d0650c3238fb5f7bc27",
+ "script_bytes_applied": 1970,
+ "script_bytes_unapplied": 1900,
+ "parameters": {
+  "canary_policy": "742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c",
+  "canary_utxo": "1b057c2797508ae6794f9b7b1924f09b79d0c96694f4cabbc09ef185bacfb46c#0",
+  "owner": "d2c23449bd554abfdbac85147a8538894c18b19ca2bbbeb2c5ccda9a"
+ },
+ "domain": "BIKES/pq-vault/v5",
+ "a1": "addr_test1xqrcfg94cdfpqgdstcmlt2slvx5dk7jaqegvxgu0khmmcf7z6ksnylvjmam5kluhnwgde6u9rpdkmtma7m6pdlpqarqsvxukt4",
+ "a2": "addr_test1xqrcfg94cdfpqgdstcmlt2slvx5dk7jaqegvxgu0khmmcfmxt9dtr3p9drnfy4sxpq3py24me2hhsdr2hs3vemga89aq8vu9xp",
+ "setup": {
+  "txid": "0e0cdbbbae84485f680e8c0978288da3a629ff23b9d5951b7d18e04693718954",
+  "outputs": {
+   "reference_script": "#0",
+   "key1_deposit_100tADA": "#1",
+   "key2_deposit_100tADA": "#2"
+  }
+ },
+ "classic": {
+  "txid": "eea1cf4aae0044d67364164ba0772f87eaf068c927a51d7eac8c229d1fe18d0a",
+  "fee": 222875,
+  "size": 440,
+  "steps": 18361407,
+  "mem": 61973,
+  "script_lovelace": 4900,
+  "note": "10 tADA out; change 89.777125 tADA back to key 1's own address (allowed on Classic)"
+ },
+ "wots": {
+  "txid": "d9768f60c6b84095e4f22392dbab5c4aaa27cdf0388e3229cef442a8655bc097",
+  "fee": 396640,
+  "size": 2528,
+  "steps": 387188945,
+  "mem": 1001745,
+  "script_lovelace": 85718,
+  "declared": [
+   460000000,
+   1150000
+  ],
+  "intent": "1993858889c9beb2d699ad67676a52f4d16ea863120f6215b81a02dc3e0a4841",
+  "key": 2
+ },
+ "refusals": {
+  "input": "eea1cf4aae0044d67364164ba0772f87eaf068c927a51d7eac8c229d1fe18d0a#1",
+  "control_with_canary_and_owner": "built",
+  "no_canary": "refused: script execution failure",
+  "no_owner": "refused: script execution failure"
+ }
+}

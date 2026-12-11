@@ -39,14 +39,15 @@ def write(sigs):
         lines.append(f'pub const sig_{name} = #"{sigs.get(name, b"").hex()}"\n')
     open(OUT, "w").write("\n".join(lines))
 
-if sys.argv[1] == "keys":
-    write({})
-    print("keys written")
-else:
-    text = open(sys.argv[2]).read()
-    found = {k: v.lower() for k, v in re.findall(r"intent_(pay|reuse|sweep): h'([0-9a-fA-F]{64})'", text)}
-    assert set(found) == {"pay", "reuse", "sweep"}, found
-    signer = {"pay": "a", "reuse": "b", "sweep": "c"}
-    sigs = {k: sign(KEYS[signer[k]][0], bytes.fromhex(v)) for k, v in found.items()}
-    write(sigs)
-    print("signed", {k: v[:16] + "..." for k, v in found.items()})
+if __name__ == "__main__":
+    if sys.argv[1] == "keys":
+        write({})
+        print("keys written")
+    else:
+        text = open(sys.argv[2]).read()
+        found = {k: v.lower() for k, v in re.findall(r"intent_(pay|reuse|sweep): h'([0-9a-fA-F]{64})'", text)}
+        assert set(found) == {"pay", "reuse", "sweep"}, found
+        signer = {"pay": "a", "reuse": "b", "sweep": "c"}
+        sigs = {k: sign(KEYS[signer[k]][0], bytes.fromhex(v)) for k, v in found.items()}
+        write(sigs)
+        print("signed", {k: v[:16] + "..." for k, v in found.items()})
